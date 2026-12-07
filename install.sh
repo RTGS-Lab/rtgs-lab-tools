@@ -467,6 +467,7 @@ configure_claude_desktop() {
             CLAUDE_CONFIG_FILE="$CLAUDE_CONFIG_DIR/claude_desktop_config.json"
             PYTHON_PATH="$SCRIPT_DIR/venv/bin/python"
             PARTICLE_PATH="$SCRIPT_DIR/src/rtgs_lab_tools/mcp_server/particle-mcp-server/"
+            REPO_DIR_PATH="$SCRIPT_DIR"
             ;;
         "windows")
             CLAUDE_CONFIG_DIR="$USERPROFILE/AppData/Roaming/Claude"
@@ -474,12 +475,14 @@ configure_claude_desktop() {
             # Convert Unix-style paths to Windows-style paths (e.g., /c/path -> C:/path)
             PYTHON_PATH="$(echo "$SCRIPT_DIR/venv/Scripts/python.exe" | sed 's|^/\([a-z]\)/|\U\1:/|')"
             PARTICLE_PATH="$(echo "$SCRIPT_DIR/src/rtgs_lab_tools/mcp_server/particle-mcp-server/" | sed 's|^/\([a-z]\)/|\U\1:/|')"
+            REPO_DIR_PATH="$(echo "$SCRIPT_DIR" | sed 's|^/\([a-z]\)/|\U\1:/|')"
             ;;
         "linux")
             CLAUDE_CONFIG_DIR="$HOME/.config/Claude"
             CLAUDE_CONFIG_FILE="$CLAUDE_CONFIG_DIR/claude_desktop_config.json"
             PYTHON_PATH="$SCRIPT_DIR/venv/bin/python"
             PARTICLE_PATH="$SCRIPT_DIR/src/rtgs_lab_tools/mcp_server/particle-mcp-server/"
+            REPO_DIR_PATH="$SCRIPT_DIR"
             ;;
         *)
             print_warning "Unknown OS. Skipping Claude Desktop MCP configuration."
@@ -520,7 +523,7 @@ configure_claude_desktop() {
       "command": "uv",
       "args": [
         "--directory",
-        "$SCRIPT_DIR",
+        "$REPO_DIR_PATH",
         "run",
         "-m",
         "rtgs_lab_tools.mcp_server.rtgs_lab_tools_mcp_server"
