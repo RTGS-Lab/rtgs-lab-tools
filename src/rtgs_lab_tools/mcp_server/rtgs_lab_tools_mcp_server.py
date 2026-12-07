@@ -2567,20 +2567,23 @@ async def audit_get_recent_and_create_script(
 # -----------------
 
 
+# Claude Desktop gives up on a tool call after about 140 seconds, so stop the
+# CLI before that and return its output instead of hanging silently.
+CLI_TIMEOUT_SECONDS = 110
+
+
 async def run_command_with_env(
     cmd: List[str], env: Dict[str, str], cwd: Optional[str] = None
 ) -> tuple:
-    """
-    Run a command asynchronously with custom environment variables.
+    """Run a CLI command with the server's own Python, with a timeout."""
+    # A nested `uv run` can hang on Windows under Claude Desktop, so use the
+    # Python this server is already running on (same .venv, same packages).
+    if len(cmd) >= 2 and cmd[0] == "uv" and cmd[1] == "run":
+        cmd = [sys.executable] + cmd[2:]
 
-    Args:
-        cmd: Command to run as a list of strings
-        env: Environment variables dictionary
-        cwd: Working directory for the command
-
-    Returns:
-        Tuple of (stdout, stderr) as strings
-    """
+    env = dict(env)
+    env.setdefault("PYTHONUNBUFFERED", "1")
+    env.setdefault("PYTHONIOENCODING", "utf-8")
 
     process = await asyncio.create_subprocess_exec(
         *cmd,
@@ -2591,15 +2594,29 @@ async def run_command_with_env(
         cwd=cwd,
     )
 
-    stdout, stderr = await process.communicate()
+    # Read output in the background so it survives a timeout.
+    out_task = asyncio.create_task(process.stdout.read())
+    err_task = asyncio.create_task(process.stderr.read())
+    try:
+        await asyncio.wait_for(process.wait(), timeout=CLI_TIMEOUT_SECONDS)
+    except asyncio.TimeoutError:
+        process.kill()
+        await process.wait()
+        stdout, stderr = await out_task, await err_task
+        raise Exception(
+            f"Command timed out after {CLI_TIMEOUT_SECONDS} s: {' '.join(cmd)}\n"
+            f"--- stderr ---\n{stderr.decode('utf-8', 'replace')[-4000:]}\n"
+            f"--- stdout ---\n{stdout.decode('utf-8', 'replace')[-2000:]}"
+        )
+    stdout, stderr = await out_task, await err_task
 
-    stdout_str = stdout.decode("utf-8")
-    stderr_str = stderr.decode("utf-8")
+    stdout_str = stdout.decode("utf-8", "replace")
+    stderr_str = stderr.decode("utf-8", "replace")
 
     if process.returncode != 0:
-        error_message = stderr_str if stderr_str else "Unknown error"
         raise Exception(
-            f"Command failed with exit code {process.returncode}: {error_message}"
+            f"Command failed with exit code {process.returncode}: "
+            f"{stderr_str or stdout_str or 'Unknown error'}"
         )
 
     return stdout_str, stderr_str
