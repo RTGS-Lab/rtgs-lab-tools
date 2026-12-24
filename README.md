@@ -52,7 +52,11 @@ Before installing RTGS Lab Tools, ensure you have the following software install
 
 #### 3. pip (Python Package Installer)
 **Installation:**
-- **Windows:** **Usually included** with Python 3.10+ installations
+- **Windows:** When installing Python 3.10+ from Python.org on Windows, pip is **Usually included**
+  - Check by running:
+  ```bash
+  pip --version
+  ```
   - **If missing:** Download [get-pip.py](https://bootstrap.pypa.io/get-pip.py) and run:
   ```bash
   python get-pip.py
